@@ -16,6 +16,8 @@ export function createHud(action: () => void) {
     node('hud').hidden = mode !== 'playing'
     node('sight').hidden = true
     damage = hit = 0
+    node('damage').style.opacity = '0'
+    node('sight').classList.remove('hit')
     const result = mode === 'result'
     const paused = mode === 'paused'
     write('title', result ? frame.stage === 'won' ? 'Sector asegurado' : 'Sector perdido' :
