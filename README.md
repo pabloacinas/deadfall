@@ -39,6 +39,6 @@ Desde el inicio, ve hacia la izquierda hasta la carretilla, rodea el contenedor 
 
 Ejecuta `npm test` y `npm run build`. Para revisar la compilación, usa `npm run preview`. Añade `?qa` a la URL para registrar en `window.deadfall.samples` hasta 36 000 fotogramas (tiempo desde navegación y duración en ms, llamadas, triángulos, X, Z, velocidad, escala adaptativa, ms de CPU hasta enviar el fotograma, programas gráficos, zombis activos, bajas y oleada). En ese modo, window.deadfall ofrece state(), mode() y project(x,z) para consultar el estado, el modo y la posición en pantalla del torso. Incluye sombras. Usa `?quality=fast` para desactivar el suavizado de bordes o `?qa&fixed` para medir sin adaptación. La resolución interna se limita a unos 2,07 millones de píxeles (margen del 2 % por eje para evitar reescalados mínimos) y se reduce por etapas si el promedio baja de 52 FPS durante dos segundos consecutivos. También baja un nivel si más del 5 % de los fotogramas superan 25 ms en dos ventanas consecutivas de un segundo. Se recupera gradualmente a partir de 58 FPS sostenidos. El techo del hangar S-04 se desvanece al aproximarte y reaparece al salir. La marca `deadfall-first-render` indica el primer envío al renderizador.
 
-[Operador y simulación](docs/OPERATOR.md) · [Atribuciones](public/ATTRIBUTIONS.md)
+[Resultados y rendimiento 0.2](docs/REVISION_02.md) · [Operador y simulación](docs/OPERATOR.md) · [Atribuciones](public/ATTRIBUTIONS.md)
 
 ![Referencia de acabado visual aportada por Pablo; no es una captura de Deadfall](docs/references/target-style.webp)
