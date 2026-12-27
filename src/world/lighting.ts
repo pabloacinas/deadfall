@@ -1,6 +1,7 @@
 import {
   Color,
   DirectionalLight,
+  DynamicDrawUsage,
   FogExp2,
   HemisphereLight,
   InstancedMesh,
@@ -137,6 +138,7 @@ export function setupLightingAndAtmosphere(scene: Scene): AtmosphereRig {
     depthWrite: false,
   })
   const dustInst = new InstancedMesh(dustGeom, dustMat, dustQuads.length)
+  dustInst.instanceMatrix.setUsage(DynamicDrawUsage)
   dustInst.name = 'localized-dust-instanced'
   dustInst.frustumCulled = false
   dustInst.renderOrder = 2

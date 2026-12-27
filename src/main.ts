@@ -82,6 +82,7 @@ async function start() {
     return input
   }
 
+  await renderer.compileAsync(scene, camera)
   const step = 1 / 60
   let last = performance.now(), accumulator = 0, first = true
   const samples: number[][] = []
@@ -90,6 +91,7 @@ async function start() {
   } })
   renderer.info.autoReset = false
   function render(now: number) {
+    const startFrame = query.has("qa") ? performance.now() : 0
     const elapsed = Math.max(0, (now-last)/1000)
     last = now
     if (!first && quality.observe(elapsed)) setBuffer()
@@ -111,7 +113,8 @@ async function start() {
       first = false
     } else if (query.has('qa') && samples.length < 36000) {
       const { calls, triangles } = renderer.info.render
-      samples.push([now, elapsed*1000, calls, triangles, pose.x, pose.z, pose.speed, quality.scale])
+      samples.push([now, elapsed*1000, calls, triangles, pose.x, pose.z, pose.speed, quality.scale,
+        performance.now() - startFrame, renderer.info.programs?.length ?? 0])
     }
     requestAnimationFrame(render)
   }

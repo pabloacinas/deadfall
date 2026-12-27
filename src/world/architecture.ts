@@ -469,9 +469,9 @@ export function buildGroundAndArchitecture(scene: Scene): ArchitectureRig {
   addMerged(root, 'containers-trim', containerTrim, steelDarkMat, true, true)
 
   // Piezas elevadas de la cubierta S-04 (retirables manteniendo su sombra en el suelo)
-  const canopyMeshes: Mesh[] = []
-  const mRoof = addMerged(canopyGroup, 'hangar-roof', canopyRoofBucket, canopyRoofMat, true, true)
-  const mTruss = addMerged(
+
+  addMerged(canopyGroup, 'hangar-roof', canopyRoofBucket, canopyRoofMat, true, true)
+  addMerged(
     canopyGroup,
     'hangar-trusses',
     canopySteelBucket,
@@ -479,7 +479,7 @@ export function buildGroundAndArchitecture(scene: Scene): ArchitectureRig {
     true,
     true
   )
-  const mLintel = addMerged(
+  addMerged(
     canopyGroup,
     'hangar-lintel',
     canopyLintelBucket,
@@ -487,9 +487,6 @@ export function buildGroundAndArchitecture(scene: Scene): ArchitectureRig {
     true,
     true
   )
-  if (mRoof) canopyMeshes.push(mRoof)
-  if (mTruss) canopyMeshes.push(mTruss)
-  if (mLintel) canopyMeshes.push(mLintel)
 
   const canopyLampMesh = addMerged(
     canopyGroup,
@@ -503,54 +500,24 @@ export function buildGroundAndArchitecture(scene: Scene): ArchitectureRig {
   scene.add(root)
 
   const canopyCtrl = createCanopyController()
-  let lastAppliedMode: 'opaque' | 'fade' | 'shadow-only' = 'opaque'
+  // Una sola variante de shader durante toda la transición, también al entrar por primera vez.
+  for (const mat of [...canopyShadowMaterials, canopyLampGlowMat]) mat.transparent = true
   let lastOpacity = 1
-
   function applyCanopyState(alpha: number): void {
-    const mode: 'opaque' | 'fade' | 'shadow-only' =
-      alpha >= 0.992 ? 'opaque' : alpha <= 0.015 ? 'shadow-only' : 'fade'
-
-    if (mode === lastAppliedMode && Math.abs(alpha - lastOpacity) < 0.004) {
-      return
-    }
-    const modeChanged = mode !== lastAppliedMode
-    lastAppliedMode = mode
-    lastOpacity = alpha
-
+    const opacity = alpha <= 0.015 ? 0 : alpha >= 0.992 ? 1 : alpha
+    if (opacity === lastOpacity) return
+    lastOpacity = opacity
     for (const mat of canopyShadowMaterials) {
-      if (mode === 'opaque') {
-        mat.transparent = false
-        mat.opacity = 1
-        mat.colorWrite = true
-        mat.depthWrite = true
-      } else if (mode === 'shadow-only') {
-        // Retirada total a la camara principal conservando el caster de sombra en PCFSoft
-        mat.transparent = false
-        mat.opacity = 1
-        mat.colorWrite = false
-        mat.depthWrite = false
-      } else {
-        mat.transparent = true
-        mat.opacity = alpha
-        mat.colorWrite = true
-        mat.depthWrite = false
-      }
-      if (modeChanged) mat.needsUpdate = true
+      mat.opacity = opacity
+      mat.colorWrite = opacity > 0
+      mat.depthWrite = opacity === 1
     }
-
-    // Asegurar que las mallas de sombra siguen activas para conservar sombra proyectada
-    for (const mesh of canopyMeshes) {
-      mesh.visible = true
-      mesh.receiveShadow = mode === 'opaque'
-    }
-
     if (canopyLampMesh) {
-      canopyLampMesh.visible = mode !== 'shadow-only'
-      canopyLampGlowMat.transparent = mode === 'fade'
-      canopyLampGlowMat.opacity = mode === 'fade' ? alpha : 1
+      canopyLampMesh.visible = opacity > 0
+      canopyLampGlowMat.opacity = opacity
+      canopyLampGlowMat.depthWrite = opacity === 1
     }
   }
-
   return {
     root,
     canopyGroup,

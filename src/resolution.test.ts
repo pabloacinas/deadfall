@@ -25,3 +25,9 @@ test('ignores pauses, reduces on sustained overload and recovers gradually', () 
   run(60,11)
   expect(quality.scale).toBe(0.76)
 })
+
+test('reacts once to recurring missed frames even when average FPS exceeds 52', () => {
+  const quality = createResolutionControl()
+  for (let frame=1; frame<=600; frame++) quality.observe(frame % 14 === 0 ? 2/60 : 1/60)
+  expect(quality.scale).toBe(0.88)
+})

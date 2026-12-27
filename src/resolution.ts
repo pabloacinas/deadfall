@@ -5,23 +5,27 @@ export function pixelRatio(width: number, height: number, density: number, scale
 
 export function createResolutionControl() {
   const scales = [1, 0.88, 0.76, 0.67]
-  let index = 0, seconds = 0, frames = 0, slow = 0, fast = 0
+  let index = 0, seconds = 0, frames = 0, late = 0, slow = 0, fast = 0
   let recovery = 10
   return {
     get scale() { return scales[index] },
     observe(dt: number) {
       // Ignore background pauses, startup and isolated long frames.
       if (dt <= 0 || dt > 0.25) {
-        seconds = frames = slow = fast = 0
+        seconds = frames = late = slow = fast = 0
         return false
       }
       seconds += dt
+      if (dt > 0.025) late++
       frames++
       if (seconds < 1) return false
       const fps = frames / seconds
-      seconds = frames = 0
-      slow = fps < 52 ? slow + 1 : 0
-      fast = fps >= 58 ? fast + 1 : 0
+      // Try one step for recurring missed refreshes. Do not keep
+      // sacrificing detail if they persist at otherwise playable rates.
+      const stuttering = late / frames > 0.05
+      seconds = frames = late = 0
+      slow = fps < 52 || (index === 0 && stuttering) ? slow + 1 : 0
+      fast = fps >= 58 && !stuttering ? fast + 1 : 0
       if (slow >= 2 && index < scales.length - 1) {
         index++
       } else if (fast >= recovery && index > 0) {
