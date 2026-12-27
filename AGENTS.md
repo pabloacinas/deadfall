@@ -13,7 +13,7 @@ VANGUARD (orquestación/integración), LUMEN (3D/arte/mapa), REACTOR (gameplay),
 - No iniciar trabajo no asignado. No modificar simultáneamente los mismos archivos. Usar ramas o worktrees por tarea cuando estén disponibles; en un workspace único, secuenciar ediciones.
 - Máximo dos agentes activos de implementación; Aegis interviene en la revisión, no en bucle continuo.
 - No crear subagentes adicionales, servicios de pago, automatizaciones permanentes ni llamadas a APIs facturables sin autorización.
-- No cambiar permisos, credenciales, visibilidad o repositorios externos. No publicar ni desplegar sin aprobación de Pablo. No fusionar a main sin su revisión.
+- No cambiar permisos, credenciales, visibilidad o repositorios externos. Los permisos de la rama de trabajo se detallan en Trazabilidad.
 - No guardar tokens, cachés del dataset, dependencias instaladas ni archivos fuente masivos en Git. No descargar el catálogo completo.
 - Leer README, docs/GAME_DESIGN.md, docs/ART_DIRECTION.md, docs/ARCHITECTURE.md, docs/ROADMAP.md y docs/ASSET_LICENSES.md antes de iniciar.
 
@@ -27,4 +27,4 @@ VANGUARD (orquestación/integración), LUMEN (3D/arte/mapa), REACTOR (gameplay),
 ## Trazabilidad
 - Vanguard registra cada avance coherente y verificado en un commit con mensaje en español en la rama de trabajo, sin esperar al cierre de fase.
 - Entregar la rama, los identificadores de los commits y las pruebas. No generar ni entregar ZIP salvo petición expresa de Pablo.
-- Los commits son locales. Subir la rama a GitHub requiere autorización de Pablo y no autoriza fusionarla en main ni desplegar el juego.
+- Vanguard hará push de cada avance verificado a la rama de trabajo en GitHub. Fusionar en main, publicar o desplegar el juego o avanzar de fase requiere aprobación de Pablo.
