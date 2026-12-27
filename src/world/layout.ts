@@ -162,9 +162,9 @@ export const ROCKS: readonly RockSpec[] = [
   { x: 8.2, z: -15.8, radiusX: 3.6, radiusY: 3.0, radiusZ: 2.3, rotationY: -0.22, seed: 131, decorative: true },
   { x: 13.8, z: -15.4, radiusX: 2.8, radiusY: 2.6, radiusZ: 2.4, rotationY: 0.5, seed: 137, decorative: true },
   { x: -19.2, z: -14.8, radiusX: 3.1, radiusY: 2.9, radiusZ: 2.5, rotationY: -0.45, seed: 139, decorative: true },
-  // Talud Oeste (-X, separado del vallado en x=-17.6)
-  { x: -20.6, z: -2.0, radiusX: 2.3, radiusY: 2.5, radiusZ: 3.0, rotationY: 0.55, seed: 149, decorative: true },
-  { x: -20.8, z: 5.2, radiusX: 2.3, radiusY: 2.3, radiusZ: 3.1, rotationY: -0.35, seed: 151, decorative: true },
+  // Talud Oeste (-X, holgado respecto al vallado en x=-17.6 para evitar solapes)
+  { x: -21.1, z: -2.0, radiusX: 2.3, radiusY: 2.5, radiusZ: 3.0, rotationY: 0.55, seed: 149, decorative: true },
+  { x: -21.3, z: 5.2, radiusX: 2.3, radiusY: 2.3, radiusZ: 3.1, rotationY: -0.35, seed: 151, decorative: true },
   // Margen Sur (+Z): rocas bajas para no tapar la camara cenital desde +Z
   { x: -14.8, z: 15.6, radiusX: 2.2, radiusY: 1.15, radiusZ: 1.6, rotationY: 0.3, seed: 157, decorative: true },
   { x: -7.5, z: 15.8, radiusX: 1.9, radiusY: 0.95, radiusZ: 1.4, rotationY: -0.4, seed: 163, decorative: true },
@@ -220,8 +220,8 @@ export const LAMPS: readonly LampSpec[] = [
   { x: -5.4, y: 3.7, z: -8.8, color: 0xffaa4c, intensity: 17, distance: 13.5, mounted: 'hangar' },
   // Baliza industrial ambar en el patio este (cruce de contenedores)
   { x: 10.15, y: 3.3, z: -7.1, color: 0xff9b38, intensity: 9.5, distance: 11, mounted: 'pole' },
-  // Baliza industrial junto al muelle SO
-  { x: -8.7, y: 3.2, z: 4.15, color: 0xffa642, intensity: 8.5, distance: 10.5, mounted: 'pole' },
+  // Baliza industrial junto al muelle SO (despegada 0,4 m de la esquina de W1)
+  { x: -8.35, y: 3.2, z: 4.45, color: 0xffa642, intensity: 8.5, distance: 10.5, mounted: 'pole' },
 ]
 
 export const DUST_ZONES: readonly DustZoneSpec[] = [

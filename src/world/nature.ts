@@ -109,25 +109,25 @@ function createSculptedRockGeometry(spec: RockSpec): BufferGeometry {
 }
 
 function createGrassTuftGeometry(): BufferGeometry {
-  // Mata de 9 briznas curvadas y afiladas (geometria estilizada ligera, 27 triangulos por mata)
+  // Mata de 6 briznas curvadas mas llenas (12 triangulos por mata: -55% geometria, lectura nitida)
   const rand = mulberry32(5521)
   const positions: number[] = []
   const normals: number[] = []
   const colors: number[] = []
 
   const rootCol = new Color(0x3a2e22)
-  const midCol = new Color(0x886c43)
-  const tipCol = new Color(0xd8ae68)
+  const midCol = new Color(0x917347)
+  const tipCol = new Color(0xe0b66e)
 
-  const bladeCount = 9
+  const bladeCount = 6
   for (let b = 0; b < bladeCount; b++) {
-    const angle = (b / bladeCount) * Math.PI * 2 + (rand() - 0.5) * 0.45
+    const angle = (b / bladeCount) * Math.PI * 2 + (rand() - 0.5) * 0.5
     const dist = 0.03 + rand() * 0.16
     const bx = Math.cos(angle) * dist
     const bz = Math.sin(angle) * dist
-    const h = 0.26 + rand() * 0.24
-    const w = 0.034 + rand() * 0.018
-    const lean = 0.07 + rand() * 0.14
+    const h = 0.27 + rand() * 0.24
+    const w = 0.044 + rand() * 0.02
+    const lean = 0.08 + rand() * 0.14
 
     const dirX = Math.cos(angle)
     const dirZ = Math.sin(angle)
@@ -136,11 +136,10 @@ function createGrassTuftGeometry(): BufferGeometry {
 
     const p0L = [bx - sideX * w, 0, bz - sideZ * w]
     const p0R = [bx + sideX * w, 0, bz + sideZ * w]
-    const p1L = [bx + dirX * lean * 0.45 - sideX * w * 0.62, h * 0.52, bz + dirZ * lean * 0.45 - sideZ * w * 0.62]
-    const p1R = [bx + dirX * lean * 0.45 + sideX * w * 0.62, h * 0.52, bz + dirZ * lean * 0.45 + sideZ * w * 0.62]
+    const p1L = [bx + dirX * lean * 0.45 - sideX * w * 0.52, h * 0.5, bz + dirZ * lean * 0.45 - sideZ * w * 0.52]
+    const p1R = [bx + dirX * lean * 0.45 + sideX * w * 0.52, h * 0.5, bz + dirZ * lean * 0.45 + sideZ * w * 0.52]
     const pTip = [bx + dirX * lean, h, bz + dirZ * lean]
 
-    // Normal ligeramente inclinada hacia arriba para suavizar iluminacion lateral
     const nx = dirX * 0.35
     const ny = 0.88
     const nz = dirZ * 0.35
@@ -158,9 +157,9 @@ function createGrassTuftGeometry(): BufferGeometry {
       colors.push(cA.r, cA.g, cA.b, cB.r, cB.g, cB.b, cC.r, cC.g, cC.b)
     }
 
+    // 2 triangulos por brizna (base ancha + punta afilada)
     pushTri(p0L, rootCol, p0R, rootCol, p1R, midCol)
-    pushTri(p0L, rootCol, p1R, midCol, p1L, midCol)
-    pushTri(p1L, midCol, p1R, midCol, pTip, tipCol)
+    pushTri(p0L, rootCol, p1R, midCol, pTip, tipCol)
   }
 
   const g = new BufferGeometry()
@@ -235,6 +234,8 @@ export function buildNature(scene: Scene): NatureRig {
     rockMesh.name = 'stylized-rocks'
     rockMesh.castShadow = true
     rockMesh.receiveShadow = true
+    rockMesh.updateMatrix()
+    rockMesh.matrixAutoUpdate = false
     group.add(rockMesh)
   }
 
@@ -312,6 +313,8 @@ export function buildNature(scene: Scene): NatureRig {
   })
   grassInst.instanceMatrix.needsUpdate = true
   if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true
+  grassInst.updateMatrix()
+  grassInst.matrixAutoUpdate = false
   group.add(grassInst)
 
   // 3. Matorrales secos estilizados en bordes rocosos y esquinas (1 solo InstancedMesh)
@@ -345,7 +348,7 @@ export function buildNature(scene: Scene): NatureRig {
   })
   const scrubInst = new InstancedMesh(scrubGeom, scrubMat, scrubSpots.length)
   scrubInst.name = 'dry-scrub-instanced'
-  scrubInst.castShadow = true
+  scrubInst.castShadow = false
   scrubInst.receiveShadow = true
   const scrubTints = [new Color(0x6c613e), new Color(0x585338), new Color(0x786541)]
 
@@ -359,8 +362,12 @@ export function buildNature(scene: Scene): NatureRig {
   })
   scrubInst.instanceMatrix.needsUpdate = true
   if (scrubInst.instanceColor) scrubInst.instanceColor.needsUpdate = true
+  scrubInst.updateMatrix()
+  scrubInst.matrixAutoUpdate = false
   group.add(scrubInst)
 
+  group.updateMatrix()
+  group.matrixAutoUpdate = false
   scene.add(group)
 
   return {

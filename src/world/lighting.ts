@@ -2,135 +2,178 @@ import {
   Color,
   DirectionalLight,
   FogExp2,
-  Group,
   HemisphereLight,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  PlaneGeometry,
   PointLight,
+  Quaternion,
   Scene,
-  Sprite,
-  SpriteMaterial,
+  Vector3,
 } from 'three'
 import type { Point } from '../contracts'
-import { DUST_ZONES, LAMPS } from './layout'
+import { DUST_ZONES } from './layout'
 import { createDustTexture, createIndustrialEnvMap } from './textures'
 
 export interface AtmosphereRig {
   update(dt: number, focus: Point): void
 }
 
-interface DustPuff {
-  sprite: Sprite
+interface DustQuad {
   baseX: number
   baseY: number
   baseZ: number
-  baseScale: number
-  baseOpacity: number
+  scaleX: number
+  scaleY: number
   speed: number
   phase: number
 }
 
+const SUN_OFFSET = new Vector3(22, 23, 13)
+const SHADOW_HALF_W = 16
+const SHADOW_HALF_H = 14
+const SHADOW_MAP_SIZE = 1024
+
 export function setupLightingAndAtmosphere(scene: Scene): AtmosphereRig {
-  // Fondo y niebla atmosferica sutil (sin lavar contraste en el rango de camara 15-21 m)
   scene.background = new Color(0x1b2330)
   scene.fog = new FogExp2(0x1e2736, 0.0105)
 
   // Entorno PBR procedural para reflejos creibles en maquinaria y metal
   scene.environment = createIndustrialEnvMap()
-  scene.environmentIntensity = 0.62
+  scene.environmentIntensity = 0.6
 
-  // 1. Luz direccional principal calida lateral (contraste calido/frio inspirado en referencia)
-  const sun = new DirectionalLight(0xffcf88, 2.85)
-  sun.position.set(22, 23, 13)
+  // 1. Luz direccional principal calida lateral con mapa de sombras 1024x1024 anclado a texels
+  // Reduce un 75% el relleno de sombras frente a 2048x2048 manteniendo nitidez alrededor del operador
+  const sun = new DirectionalLight(0xffcf88, 2.95)
+  sun.position.copy(SUN_OFFSET)
   sun.target.position.set(0, 0, 0)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
   sun.shadow.camera.near = 6
-  sun.shadow.camera.far = 72
-  sun.shadow.camera.left = -22
-  sun.shadow.camera.right = 22
-  sun.shadow.camera.top = 19
-  sun.shadow.camera.bottom = -19
-  sun.shadow.bias = -0.00045
-  sun.shadow.normalBias = 0.032
+  sun.shadow.camera.far = 68
+  sun.shadow.camera.left = -SHADOW_HALF_W
+  sun.shadow.camera.right = SHADOW_HALF_W
+  sun.shadow.camera.top = SHADOW_HALF_H
+  sun.shadow.camera.bottom = -SHADOW_HALF_H
+  sun.shadow.bias = -0.00055
+  sun.shadow.normalBias = 0.036
   scene.add(sun)
   scene.add(sun.target)
 
-  // 2. Luz hemisferica fria para rellenar sombras con tono azulado-pizarra
-  const hemi = new HemisphereLight(0x7498c8, 0x2c241d, 0.92)
+  // Base ortonormal de la camara solar para snapping exacto a texels (cero vibracion de sombras)
+  const sunForward = SUN_OFFSET.clone().normalize().negate()
+  const sunRight = new Vector3().crossVectors(new Vector3(0, 1, 0), sunForward).normalize()
+  const sunUp = new Vector3().crossVectors(sunForward, sunRight).normalize()
+  const texelW = (SHADOW_HALF_W * 2) / SHADOW_MAP_SIZE
+  const texelH = (SHADOW_HALF_H * 2) / SHADOW_MAP_SIZE
+  let lastSnapX = Number.NaN
+  let lastSnapZ = Number.NaN
+
+  function updateShadowFrustum(focus: Point): void {
+    // Proyectar focus al plano de la luz y cuantizar a paso exacto de texel
+    const fx = Math.max(-14, Math.min(14, focus.x))
+    const fz = Math.max(-10, Math.min(10, focus.z))
+    const u = Math.round((fx * sunRight.x + fz * sunRight.z) / texelW) * texelW
+    const v = Math.round((fx * sunUp.x + fz * sunUp.z) / texelH) * texelH
+    // Intersección del rayo solar con y=0 sin perder el ajuste a texeles.
+    const depth = -v * sunUp.y / sunForward.y
+    const sx = u * sunRight.x + v * sunUp.x + depth * sunForward.x
+    const sz = u * sunRight.z + v * sunUp.z + depth * sunForward.z
+    if (sx === lastSnapX && sz === lastSnapZ) return
+    lastSnapX = sx
+    lastSnapZ = sz
+    sun.target.position.set(sx, 0, sz)
+    sun.position.set(sx + SUN_OFFSET.x, SUN_OFFSET.y, sz + SUN_OFFSET.z)
+    sun.target.updateMatrixWorld()
+  }
+  updateShadowFrustum({ x: 0, z: 5.0 })
+
+  // 2. Luz hemisferica fria reforzada (absorbe el relleno azulado de sombras sin luz direccional extra)
+  const hemi = new HemisphereLight(0x7ca2d6, 0x352b23, 1.12)
   scene.add(hemi)
 
-  // 3. Contraluz fria sutil opuesta al sol (separa siluetas y da volumen en sombra)
-  const coolFill = new DirectionalLight(0x567cb5, 0.62)
-  coolFill.position.set(-20, 14, -14)
-  scene.add(coolFill)
+  // 3. Un unico foco puntual ambar centrado en la nave S-04 para iluminacion dinamica interior
+  // (las balizas exteriores mantienen bombilla emisiva y halo calido pintado en el suelo para ahorrar shader PBR)
+  const hangarBaseIntensity = 24
+  const hangarLight = new PointLight(0xffaa4c, hangarBaseIntensity, 16, 1.75)
+  hangarLight.position.set(-9.0, 3.6, -8.6)
+  scene.add(hangarLight)
 
-  // 4. Focos ambar localizados (bajo nave parcial y balizas del patio, sin sombra para 60 FPS)
-  const practicalLights: Array<{ light: PointLight; base: number; phase: number }> = []
-  LAMPS.forEach((spec, idx) => {
-    const light = new PointLight(spec.color, spec.intensity, spec.distance, 1.85)
-    light.position.set(spec.x, spec.y, spec.z)
-    scene.add(light)
-    practicalLights.push({ light, base: spec.intensity, phase: idx * 1.7 + 0.4 })
-  })
-
-  // 5. Polvo atmosferico localizado en claros soleados y junto a contenedores/rocas
+  // 4. Polvo atmosferico localizado en 1 SOLA llamada de dibujo (InstancedMesh en lugar de 24 Sprites)
   const dustTex = createDustTexture()
-  const dustGroup = new Group()
-  dustGroup.name = 'localized-dust'
-  const puffs: DustPuff[] = []
-
-  for (const zone of DUST_ZONES) {
-    // Dos capas por zona para efecto volumetrico suave con minimo overdraw
-    for (let layer = 0; layer < 2; layer++) {
-      const mat = new SpriteMaterial({
-        map: dustTex,
-        color: layer === 0 ? 0xf4cfa0 : 0xe0b580,
-        transparent: true,
-        opacity: zone.opacity * (layer === 0 ? 1.55 : 1.05),
-        depthWrite: false,
-      })
-      const sprite = new Sprite(mat)
-      const ox = layer === 0 ? 0 : 1.05
-      const oz = layer === 0 ? 0 : -0.75
-      const sc = zone.scale * (layer === 0 ? 1.15 : 0.88)
-      sprite.position.set(zone.x + ox, zone.y + layer * 0.24, zone.z + oz)
-      sprite.scale.set(sc * 1.25, sc * 0.72, 1)
-      dustGroup.add(sprite)
-      puffs.push({
-        sprite,
-        baseX: zone.x + ox,
-        baseY: zone.y + layer * 0.24,
-        baseZ: zone.z + oz,
-        baseScale: sc,
-        baseOpacity: mat.opacity,
-        speed: zone.speed * (layer === 0 ? 1 : 1.18),
-        phase: zone.phase + layer * 2.1,
+  const dustQuads: DustQuad[] = []
+  for (let idx = 0; idx < DUST_ZONES.length; idx++) {
+    const zone = DUST_ZONES[idx]
+    dustQuads.push({
+      baseX: zone.x,
+      baseY: zone.y,
+      baseZ: zone.z,
+      scaleX: zone.scale * 1.38,
+      scaleY: zone.scale * 0.96,
+      speed: zone.speed,
+      phase: zone.phase,
+    })
+    // Segunda capa solo en zonas clave centrales para profundidad con minimo overdraw
+    if (idx < 6) {
+      dustQuads.push({
+        baseX: zone.x + 1.0,
+        baseY: zone.y + 0.22,
+        baseZ: zone.z - 0.7,
+        scaleX: zone.scale * 1.02,
+        scaleY: zone.scale * 0.74,
+        speed: zone.speed * 1.15,
+        phase: zone.phase + 2.1,
       })
     }
   }
-  scene.add(dustGroup)
+
+  const dustGeom = new PlaneGeometry(1, 1)
+  const dustMat = new MeshBasicMaterial({
+    map: dustTex,
+    color: 0xf2cb9a,
+    transparent: true,
+    opacity: 0.36,
+    depthWrite: false,
+  })
+  const dustInst = new InstancedMesh(dustGeom, dustMat, dustQuads.length)
+  dustInst.name = 'localized-dust-instanced'
+  dustInst.frustumCulled = false
+  dustInst.renderOrder = 2
+
+  // Inclinacion fija hacia la camara cenital (+Z a 65-73 deg)
+  const dustRot = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2 + 0.36)
+  const mat4 = new Matrix4()
+  const pos = new Vector3()
+  const scl = new Vector3()
+
+  function updateDust(tSec: number): void {
+    for (let i = 0; i < dustQuads.length; i++) {
+      const q = dustQuads[i]
+      const t = tSec * q.speed + q.phase
+      pos.set(
+        q.baseX + Math.sin(t) * 0.62,
+        q.baseY + Math.sin(t * 1.25) * 0.06,
+        q.baseZ + Math.cos(t * 0.75) * 0.4
+      )
+      const pulse = 1 + Math.sin(t * 0.9) * 0.07
+      scl.set(q.scaleX * pulse, q.scaleY * pulse, 1)
+      mat4.compose(pos, dustRot, scl)
+      dustInst.setMatrixAt(i, mat4)
+    }
+    dustInst.instanceMatrix.needsUpdate = true
+  }
+  updateDust(0)
+  scene.add(dustInst)
 
   let elapsed = 0
   return {
-    update(dt: number, _focus: Point) {
+    update(dt: number, focus: Point) {
       elapsed += dt
-      for (const p of puffs) {
-        const t = elapsed * p.speed + p.phase
-        p.sprite.position.x = p.baseX + Math.sin(t) * 0.65
-        p.sprite.position.z = p.baseZ + Math.cos(t * 0.75) * 0.42
-        p.sprite.position.y = p.baseY + Math.sin(t * 1.3) * 0.08
-        const pulse = 1 + Math.sin(t * 0.9) * 0.08
-        p.sprite.scale.set(p.baseScale * 1.25 * pulse, p.baseScale * 0.72 * pulse, 1)
-        ;(p.sprite.material as SpriteMaterial).opacity =
-          p.baseOpacity * (0.86 + 0.14 * Math.sin(t * 1.1))
-      }
-      for (const item of practicalLights) {
-        // Sutil vibracion electrica industrial en las lamparas ambar
-        const hum =
-          1 +
-          Math.sin(elapsed * 4.2 + item.phase) * 0.025 +
-          Math.sin(elapsed * 13.7 + item.phase * 2) * 0.012
-        item.light.intensity = item.base * hum
-      }
+      updateShadowFrustum(focus)
+      updateDust(elapsed)
+      const hum = 1 + Math.sin(elapsed * 4.2) * 0.025 + Math.sin(elapsed * 13.7) * 0.012
+      hangarLight.intensity = hangarBaseIntensity * hum
     },
   }
 }

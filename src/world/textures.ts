@@ -197,38 +197,41 @@ export function createGroundTextures(): GroundTextureSet {
     }
   }
 
-  // 3. Rodadas sutiles de maquinaria desde el muelle hacia los dos circuitos
-  const drawTracks = (points: Array<[number, number]>, widthM: number) => {
+  // 3. Rodadas curvas suaves de maquinaria (trazado organico con curvas cuadraticas)
+  const drawSmoothTracks = (points: Array<[number, number]>, widthM: number) => {
+    const trace = (targetCtx: CanvasRenderingContext2D, size: number, offset: number) => {
+      const pts = points.map(([wx, wz]) => worldToCanvas(wx + offset, wz, size))
+      targetCtx.beginPath()
+      targetCtx.moveTo(pts[0][0], pts[0][1])
+      for (let i = 1; i < pts.length - 1; i++) {
+        const midX = (pts[i][0] + pts[i + 1][0]) * 0.5
+        const midY = (pts[i][1] + pts[i + 1][1]) * 0.5
+        targetCtx.quadraticCurveTo(pts[i][0], pts[i][1], midX, midY)
+      }
+      const last = pts[pts.length - 1]
+      targetCtx.lineTo(last[0], last[1])
+      targetCtx.stroke()
+    }
+
     for (const offset of [-0.46, 0.46]) {
       ctx.save()
-      ctx.strokeStyle = 'rgba(26, 22, 19, 0.20)'
+      ctx.strokeStyle = 'rgba(26, 22, 19, 0.18)'
       ctx.lineWidth = (widthM / GROUND_WIDTH) * albedoSize
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      ctx.beginPath()
-      points.forEach(([wx, wz], idx) => {
-        const [cx, cy] = worldToCanvas(wx + offset, wz, albedoSize)
-        if (idx === 0) ctx.moveTo(cx, cy)
-        else ctx.lineTo(cx, cy)
-      })
-      ctx.stroke()
+      trace(ctx, albedoSize, offset)
       ctx.restore()
 
       bctx.save()
-      bctx.strokeStyle = 'rgba(88, 88, 88, 0.30)'
+      bctx.strokeStyle = 'rgba(92, 92, 92, 0.24)'
       bctx.lineWidth = (widthM / GROUND_WIDTH) * auxSize
-      bctx.beginPath()
-      points.forEach(([wx, wz], idx) => {
-        const [cx, cy] = worldToCanvas(wx + offset, wz, auxSize)
-        if (idx === 0) ctx.moveTo(cx, cy)
-        else ctx.lineTo(cx, cy)
-      })
-      bctx.stroke()
+      bctx.lineCap = 'round'
+      trace(bctx, auxSize, offset)
       bctx.restore()
     }
   }
 
-  drawTracks(
+  drawSmoothTracks(
     [
       [-8.5, -5.2],
       [-7.2, -1.5],
@@ -238,7 +241,7 @@ export function createGroundTextures(): GroundTextureSet {
     ],
     0.32
   )
-  drawTracks(
+  drawSmoothTracks(
     [
       [-3.5, -4.8],
       [-0.4, -3.5],
@@ -250,6 +253,23 @@ export function createGroundTextures(): GroundTextureSet {
     ],
     0.30
   )
+
+  // Halos ambar calidos horneados bajo las dos balizas exteriores (ahorra 2 PointLights por pixel)
+  for (const [lx, lz, lrad] of [
+    [10.15, -7.1, 4.2],
+    [-8.35, 4.45, 4.2],
+  ]) {
+    const [gx, gy] = worldToCanvas(lx, lz, albedoSize)
+    const gr = (lrad / GROUND_WIDTH) * albedoSize
+    const lg = ctx.createRadialGradient(gx, gy, gr * 0.06, gx, gy, gr)
+    lg.addColorStop(0, 'rgba(255, 186, 98, 0.34)')
+    lg.addColorStop(0.5, 'rgba(225, 148, 68, 0.14)')
+    lg.addColorStop(1, 'rgba(225, 148, 68, 0)')
+    ctx.fillStyle = lg
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr, 0, Math.PI * 2)
+    ctx.fill()
+  }
 
   // 4. Losa de hormigon desgastado en la Nave Parcial (con ruido fBm real, sin circulos)
   const [hx0, hz0] = worldToCanvas(-16.5, -12.5, albedoSize)
@@ -267,17 +287,17 @@ export function createGroundTextures(): GroundTextureSet {
   })
   ctx.drawImage(concNoise, hx0, hz0, hw, hh)
 
-  // Grietas finas en la losa de hormigon
-  ctx.strokeStyle = 'rgba(24, 28, 34, 0.36)'
-  ctx.lineWidth = 1.8
-  for (let i = 0; i < 14; i++) {
+  // Grietas sutiles y suaves en la losa de hormigon
+  ctx.strokeStyle = 'rgba(24, 28, 34, 0.18)'
+  ctx.lineWidth = 1.1
+  for (let i = 0; i < 8; i++) {
     let gx = hx0 + rand() * hw
     let gy = hz0 + rand() * hh
     ctx.beginPath()
     ctx.moveTo(gx, gy)
-    for (let s = 0; s < 5; s++) {
-      gx += (rand() - 0.5) * 34
-      gy += (rand() - 0.5) * 28
+    for (let s = 0; s < 3; s++) {
+      gx += (rand() - 0.5) * 26
+      gy += (rand() - 0.5) * 20
       ctx.lineTo(gx, gy)
     }
     ctx.stroke()
@@ -526,28 +546,29 @@ export function createRockTextures(): MaterialTextureSet {
   rctx.fillRect(0, 0, size, size)
 
   const bNoise = createNoiseCanvas(160, 9029, 9.0, (n, fine) => {
-    const v = Math.round(88 + (n * 0.6 + fine * 0.4) * 90)
+    const v = Math.round(96 + (n * 0.65 + fine * 0.35) * 74)
     return [v, v, v, 255]
   })
   bctx.drawImage(bNoise, 0, 0, size, size)
 
-  ctx.strokeStyle = 'rgba(26, 32, 40, 0.34)'
-  bctx.strokeStyle = 'rgba(52, 52, 52, 0.55)'
-  ctx.lineWidth = 2
-  bctx.lineWidth = 2.5
-  for (let i = 0; i < 24; i++) {
-    let x = rand() * size
-    let y = rand() * size
+  // Vetas minerales sutiles sin trazos poligonales duros
+  ctx.strokeStyle = 'rgba(34, 42, 52, 0.12)'
+  bctx.strokeStyle = 'rgba(84, 84, 84, 0.18)'
+  ctx.lineWidth = 1.4
+  bctx.lineWidth = 1.6
+  for (let i = 0; i < 10; i++) {
+    const x0 = rand() * size
+    const y0 = rand() * size
+    const cx = x0 + (rand() - 0.5) * 90
+    const cy = y0 + (rand() - 0.5) * 60
+    const x1 = cx + (rand() - 0.5) * 90
+    const y1 = cy + (rand() - 0.5) * 60
     ctx.beginPath()
     bctx.beginPath()
-    ctx.moveTo(x, y)
-    bctx.moveTo(x, y)
-    for (let s = 0; s < 5; s++) {
-      x += (rand() - 0.5) * 65
-      y += (rand() - 0.5) * 45
-      ctx.lineTo(x, y)
-      bctx.lineTo(x, y)
-    }
+    ctx.moveTo(x0, y0)
+    bctx.moveTo(x0, y0)
+    ctx.quadraticCurveTo(cx, cy, x1, y1)
+    bctx.quadraticCurveTo(cx, cy, x1, y1)
     ctx.stroke()
     bctx.stroke()
   }
