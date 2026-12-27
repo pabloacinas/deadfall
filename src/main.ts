@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Plane,
   Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three'
+import { createResolutionControl, pixelRatio } from './resolution'
 import { createWorld } from './world'
 import { createOperator, createSimulation } from './game'
 import type { Controls, Point } from './contracts'
@@ -17,9 +18,16 @@ async function start() {
   const scene = new Scene()
   const camera = new PerspectiveCamera(38, 1, 0.1, 120)
   let wide = query.get('view') === 'wide'
+  let quality = createResolutionControl()
+  function setBuffer() {
+    renderer.setDrawingBufferSize(innerWidth, innerHeight,
+      pixelRatio(innerWidth, innerHeight, devicePixelRatio, quality.scale))
+  }
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
-    renderer.setSize(innerWidth, innerHeight)
+    quality = createResolutionControl()
+    renderer.domElement.style.width = innerWidth + "px"
+    renderer.domElement.style.height = innerHeight + "px"
+    setBuffer()
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -84,6 +92,7 @@ async function start() {
   function render(now: number) {
     const elapsed = Math.max(0, (now-last)/1000)
     last = now
+    if (!first && quality.observe(elapsed)) setBuffer()
     const dt = Math.min(elapsed, 0.1)
     accumulator += dt
     while (accumulator >= step) {
@@ -102,7 +111,7 @@ async function start() {
       first = false
     } else if (query.has('qa') && samples.length < 36000) {
       const { calls, triangles } = renderer.info.render
-      samples.push([now, elapsed*1000, calls, triangles, pose.x, pose.z, pose.speed])
+      samples.push([now, elapsed*1000, calls, triangles, pose.x, pose.z, pose.speed, quality.scale])
     }
     requestAnimationFrame(render)
   }
