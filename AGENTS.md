@@ -23,3 +23,8 @@ VANGUARD (orquestación/integración), LUMEN (3D/arte/mapa), REACTOR (gameplay),
 - Registrar recursos, licencias, cambios y presupuestos de rendimiento. Verificar los resultados de conversión de SimReady antes de importar.
 - Si falta acceso o herramienta, declarar el bloqueo y proponer una alternativa sin coste. Preguntar a Pablo si cambia alcance, presupuesto o dirección visual.
 - En cada entrega: objetivo, cambios, commit/rama, comandos ejecutados, resultados reales, captura/evidencia, limitaciones y siguiente paso.
+
+## Trazabilidad
+- Vanguard registra cada avance coherente y verificado en un commit con mensaje en español en la rama de trabajo, sin esperar al cierre de fase.
+- Entregar la rama, los identificadores de los commits y las pruebas. No generar ni entregar ZIP salvo petición expresa de Pablo.
+- Los commits son locales. Subir la rama a GitHub requiere autorización de Pablo y no autoriza fusionarla en main ni desplegar el juego.
