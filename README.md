@@ -14,8 +14,16 @@ Videojuego original de supervivencia zombi por oleadas, con cámara cenital elev
 
 Referencias de código (solo lectura):
 - [VectorFall](https://github.com/pabloacinas/vectorfall/tree/f2b5a4966b717fb1ea2a29e0d1258d8904ada984): diseño y mecánicas probadas en la base original.
-- [SimReady 3D Assets](https://github.com/pabloacinas/simready-3d-assets/tree/71f8df1577b4ce873e4c6ab6b4bc7ab581245093): pipeline de búsqueda, descarga, conversión y ensamblado de recursos 3D.
+- [SimReady 3D Assets](https://github.com/pabloacinas/simready-3d-assets/tree/aa087e0025e18dbbbec24329d0355a719680ecd5): pipeline de búsqueda, descarga, conversión y ensamblado de recursos 3D.
 
-**Estado:** inicialización documental. No hay aplicación ni despliegue todavía.
+## 0.1 · Patio de trasiego
+
+Probado con Node.js 24. Desde la raíz, ejecuta `npm ci` y luego `npm run dev`. Abre la dirección local indicada por Vite en un navegador con WebGL 2. Usa WASD o flechas para moverte, ratón para orientar al operador y C para alternar 65° y 73°. No hay combate en esta fase.
+
+Desde el inicio, ve hacia la izquierda hasta la carretilla, rodea el contenedor ocre y entra en la nave por el sur. Sal por el paso este y cruza al otro lado del patio entre los contenedores. El pasillo central devuelve al inicio.
+
+Ejecuta `npm test` y `npm run build`. Para revisar la compilación, usa `npm run preview`. Añade `?qa` a la URL para registrar en `window.deadfall.samples` hasta 36 000 fotogramas (tiempo desde navegación y duración en ms, llamadas, triángulos, X, Z y velocidad). Incluye sombras. La marca `deadfall-first-render` indica el primer envío al renderizador.
+
+[Operador y simulación](docs/OPERATOR.md) · [Atribuciones](public/ATTRIBUTIONS.md)
 
 ![Referencia de acabado visual aportada por Pablo; no es una captura de Deadfall](docs/references/target-style.webp)
