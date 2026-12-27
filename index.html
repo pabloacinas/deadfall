@@ -3,17 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deadfall · Patio de trasiego</title>
+  <title>Deadfall · Defensa de S-04</title>
   <link rel="icon" href="data:,">
-  <style>
-    body{margin:0;background:#171b20;color:#ebe0ca;font:600 14px system-ui}
-    canvas{display:block;cursor:crosshair}
-    #status{position:fixed;inset:0;display:grid;place-content:center;background:#171b20;letter-spacing:.16em}
-    small{color:#d39d55;letter-spacing:.32em;margin-bottom:12px}
-  </style>
+  <link rel="stylesheet" href="/src/hud.css">
 </head>
 <body>
-  <div id="status" role="status"><small>DEADFALL</small>Cargando el patio de trasiego…</div>
+  <div id="status" role="status">DEADFALL · Cargando el patio…</div>
+  <section id="menu" hidden>
+    <div class="brief">
+      <div class="eyebrow"><i></i> S-04 &nbsp; / &nbsp; PATIO DE TRASIEGO</div>
+      <h1>DEADFALL</h1>
+      <h2 id="title"></h2>
+      <p id="objective"></p>
+      <button id="action"></button>
+      <div class="guide">
+        <b>WASD</b> Moverse <b>RATÓN</b> Apuntar y disparar
+        <b>1 / 2</b> Pistola / Fusil <b>R</b> Recargar
+        <b>C</b> Cámara <b>ESC</b> Pausa
+      </div>
+    </div>
+  </section>
+  <div id="hud" hidden>
+    <div id="damage"></div>
+    <div class="badge" id="round"></div>
+    <div id="notice" role="status"></div>
+    <div class="plate left"><span id="health"></span><div class="meter"><div id="bar"></div></div></div>
+    <div class="plate right"><span id="weapon"></span><strong id="ammo"></strong><span id="reload"></span></div>
+    <div id="sight"></div>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

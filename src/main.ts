@@ -2,8 +2,12 @@ import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Plane,
   Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three'
 import { createResolutionControl, pixelRatio } from './resolution'
 import { createWorld } from './world'
-import { createOperator, createSimulation } from './game'
-import type { Controls, Point } from './contracts'
+import { createOperator } from './game'
+import type { Point } from './contracts'
+import { createCombat } from './combat'
+import { createCombatView } from './combat-view'
+import type { CombatInput, Weapon } from './combat-contracts'
+import { createHud, type Mode } from './hud'
 
 const status = document.querySelector('#status')!
 const query = new URLSearchParams(location.search)
@@ -23,7 +27,9 @@ async function start() {
     renderer.setDrawingBufferSize(innerWidth, innerHeight,
       pixelRatio(innerWidth, innerHeight, devicePixelRatio, quality.scale))
   }
+  let resized = true
   function resize() {
+    resized = true
     quality = createResolutionControl()
     renderer.domElement.style.width = innerWidth + "px"
     renderer.domElement.style.height = innerHeight + "px"
@@ -35,7 +41,8 @@ async function start() {
   window.addEventListener('resize', resize)
   const [world, operator] = await Promise.all([createWorld(scene), createOperator()])
   scene.add(operator.root)
-  const sim = createSimulation(world.level)
+  let combat = createCombat(world.level)
+  const view = await createCombatView(scene, operator)
   const focus = { ...world.level.spawn }
   function frameCamera(p: Point, dt: number) {
     const follow = 1 - Math.exp(-12 * dt)
@@ -51,27 +58,80 @@ async function start() {
   const keys = new Set<string>()
   const pointer = new Vector2()
   const ray = new Raycaster()
-  const plane = new Plane(new Vector3(0, 1, 0), 0)
+  const plane = new Plane(new Vector3(0, 1, 0), -1.1)
   const hit = new Vector3()
-  let aiming = false
+  const step = 1 / 60
+  let accumulator = 0, first = true
+  let aiming = false, shooting = false, clicked = false, reload = false
+  let select: Weapon | undefined
+  let mode: Mode = 'ready'
+  const hud = createHud(activate)
+  const canvas = renderer.domElement
+  function change(next: Mode) {
+    mode = next
+    keys.clear()
+    shooting = clicked = aiming = reload = false
+    select = undefined
+    hud.show(mode, combat.sample(1))
+  }
+  function activate() {
+    if (first || mode === 'playing') return
+    if (mode === 'result') {
+      combat = createCombat(world.level)
+      view.reset()
+      accumulator = 0
+      Object.assign(focus, world.level.spawn)
+      frameCamera(focus, 0)
+    }
+    change('playing')
+  }
+  function pause() {
+    if (mode === 'playing') change('paused')
+  }
   window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.altKey || e.metaKey) return
-    if (e.code === 'KeyC' && !e.repeat) wide = !wide
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+    if (e.code === 'Enter') { e.preventDefault(); activate(); return }
+    if (e.code === 'Escape') { if (mode === 'paused') activate(); else pause(); return }
+    if (mode !== 'playing') return
+    if (e.code === 'KeyC') wide = !wide
+    if (e.code === 'KeyR') reload = true
+    if (e.code === 'Digit1') select = 'pistol'
+    if (e.code === 'Digit2') select = 'rifle'
     keys.add(e.code)
   })
   window.addEventListener('keyup', e => keys.delete(e.code))
-  window.addEventListener('pointermove', e => {
+  function aim(e: PointerEvent) {
+    if (mode !== 'playing') return
     pointer.set(2 * e.clientX / innerWidth - 1, 1 - 2 * e.clientY / innerHeight)
+    hud.sight.hidden = false
+    hud.sight.style.left = e.clientX + 'px'
+    hud.sight.style.top = e.clientY + 'px'
     aiming = true
+  }
+  canvas.addEventListener('pointermove', aim)
+  canvas.addEventListener('pointerdown', e => {
+    if (mode !== 'playing' || e.button !== 0) return
+    aim(e)
+    clicked = shooting = true
   })
-  renderer.domElement.addEventListener('pointerleave', () => { aiming = false })
-  window.addEventListener('blur', () => { keys.clear(); aiming = false })
+  window.addEventListener('pointerup', e => { if (!e.button) shooting = false })
+  function leave() {
+    shooting = clicked = aiming = false
+    hud.sight.hidden = true
+  }
+  canvas.addEventListener('pointerleave', leave)
+  canvas.addEventListener('pointercancel', leave)
+  window.addEventListener('blur', pause)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
   const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
-  function readInput(p: Point): Controls {
+  function readInput(p: Point): CombatInput {
     const x = held('KeyD','ArrowRight') - held('KeyA','ArrowLeft')
     const z = held('KeyS','ArrowDown') - held('KeyW','ArrowUp')
     const length = Math.max(1, Math.hypot(x,z))
-    const input: Controls = { move: { x: x/length, z: z/length }, aim: null }
+    const input: CombatInput = { move: { x: x/length, z: z/length }, aim: null,
+      fire: shooting || clicked, reload, select }
+    clicked = reload = false
+    select = undefined
     if (aiming) {
       ray.setFromCamera(pointer,camera)
       if (ray.ray.intersectPlane(plane,hit)) {
@@ -83,10 +143,14 @@ async function start() {
   }
 
   await renderer.compileAsync(scene, camera)
-  const step = 1 / 60
-  let last = performance.now(), accumulator = 0, first = true
+  let last = performance.now()
   const samples: number[][] = []
   if (query.has('qa')) Object.assign(window, { deadfall: {
+    state: () => combat.sample(1), mode: () => mode,
+    project(x: number, z: number) {
+      const v = new Vector3(x, 1.1, z).project(camera)
+      return [(1 + v.x) * innerWidth / 2, (1 - v.y) * innerHeight / 2]
+    },
     samples, level: world.level, size: () => [renderer.domElement.width, renderer.domElement.height]
   } })
   renderer.info.autoReset = false
@@ -94,27 +158,39 @@ async function start() {
     const startFrame = query.has("qa") ? performance.now() : 0
     const elapsed = Math.max(0, (now-last)/1000)
     last = now
+
+    if (mode === 'paused' || mode === 'result') {
+      requestAnimationFrame(render)
+      return
+    }
+    resized = false
     if (!first && !(query.has("qa") && query.has("fixed")) && quality.observe(elapsed)) setBuffer()
     const dt = Math.min(elapsed, 0.1)
-    accumulator += dt
+    if (mode === 'playing') accumulator += dt
     while (accumulator >= step) {
-      sim.step(step, readInput(sim.sample(1)))
+      combat.step(step, readInput(combat.sample(1).player))
       accumulator -= step
     }
-    const pose = sim.sample(accumulator / step)
+    const frame = combat.sample(accumulator / step)
+    const events = combat.drain()
+    const pose = frame.player
     frameCamera(pose,dt)
     world.update(dt,pose)
     operator.update(dt,pose)
+    view.update(dt, frame, events)
+    if (mode === 'playing') hud.update(dt, frame, events)
+    if (frame.stage === 'won' || frame.stage === 'lost') change('result')
     renderer.info.reset()
     renderer.render(scene,camera)
     if (first) {
       performance.mark('deadfall-first-render')
       status.remove()
       first = false
+      change('ready')
     } else if (query.has('qa') && samples.length < 36000) {
       const { calls, triangles } = renderer.info.render
       samples.push([now, elapsed*1000, calls, triangles, pose.x, pose.z, pose.speed, quality.scale,
-        performance.now() - startFrame, renderer.info.programs?.length ?? 0])
+        performance.now() - startFrame, renderer.info.programs?.length ?? 0, frame.zombies.length, frame.kills, frame.wave])
     }
     requestAnimationFrame(render)
   }
