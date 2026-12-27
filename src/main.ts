@@ -160,6 +160,11 @@ async function start() {
     last = now
 
     if (mode === 'paused' || mode === 'result') {
+      if (resized) {
+        frameCamera(focus, 0)
+        renderer.render(scene, camera)
+        resized = false
+      }
       requestAnimationFrame(render)
       return
     }
