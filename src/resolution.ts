@@ -1,6 +1,9 @@
 // Keep the CSS viewport and input coordinates independent of GPU workload.
 export function pixelRatio(width: number, height: number, density: number, scale: number) {
-  return Math.min(density, 1.5, Math.sqrt(1920 * 1080 / (width * height))) * scale
+  const limit = Math.sqrt(1920 * 1080 / (width * height))
+  // Evitar reescalar todo el lienzo por unos pocos píxeles de margen.
+  if (limit >= 0.98 && limit < 1) return Math.min(density, 1) * scale
+  return Math.min(density, 1.5, limit) * scale
 }
 
 export function createResolutionControl() {

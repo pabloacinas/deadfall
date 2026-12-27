@@ -2,6 +2,8 @@ import { expect, test } from 'vitest'
 import { createResolutionControl, pixelRatio } from './resolution'
 
 test('limits high-density buffers without reducing a 720p viewport', () => {
+  expect(pixelRatio(1936,1080,1,1)).toBe(1)
+  expect(pixelRatio(1936,1080,2,1)).toBe(1)
   expect(pixelRatio(1280,720,1,1)).toBe(1)
   expect(pixelRatio(3840,2160,2,1)).toBe(0.5)
   expect(pixelRatio(1920,1080,2,0.76)).toBe(0.76)

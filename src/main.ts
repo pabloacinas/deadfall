@@ -9,7 +9,7 @@ const status = document.querySelector('#status')!
 const query = new URLSearchParams(location.search)
 
 async function start() {
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const renderer = new WebGLRenderer({ antialias: query.get("quality") !== "fast", powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap
   renderer.toneMapping = ACESFilmicToneMapping
@@ -94,7 +94,7 @@ async function start() {
     const startFrame = query.has("qa") ? performance.now() : 0
     const elapsed = Math.max(0, (now-last)/1000)
     last = now
-    if (!first && quality.observe(elapsed)) setBuffer()
+    if (!first && !(query.has("qa") && query.has("fixed")) && quality.observe(elapsed)) setBuffer()
     const dt = Math.min(elapsed, 0.1)
     accumulator += dt
     while (accumulator >= step) {

@@ -25,3 +25,20 @@ En recorrido a 73° cerca de (-0,31, -2,10) se observaron 350 024 triángulos y 
 
 ## Lectura visual
 Las capturas 01 y 02 comparan la misma posición. Recomiendo 65° para apreciar la animación y 73° para estudiar rutas. La imagen aún es más oscura y marrón que la referencia, con menor separación entre la hierba y el suelo. En 03 revisar la valla contra la roca y el azul del depósito. En 04 se aprecia el recorte de cubierta. En 05 revisar los trazos de piedra. También quedan rodadas angulosas y una baliza demasiado próxima al contenedor oeste. La dirección artística queda pendiente de Pablo.
+
+## Ajuste de fluidez y visibilidad en S-04
+
+La cubierta, cerchas y partes altas de los pilares se desvanecen antes de cruzar el umbral. Conservan su sombra y vuelven al salir con un margen para evitar parpadeos. Para futuras estructuras, verificar desde ambos ángulos que el operador permanezca visible al entrar, cruzar y salir a velocidad de carrera.
+
+Se conserva la iluminación simplificada, el polvo animado en GPU y la resolución adaptativa. Volvemos a los objetos y vegetación de e5cf610 porque agruparlos y sustituir sus sombras reducía las llamadas pero aumentaba los tirones en conjunto. No se aisló cuál de los dos módulos tuvo más impacto.
+
+AEGIS comparó recorridos de 22 segundos con una pestaña, cámara a 65°, WebGL 2 y GTX 1650 Ti. Secuencia de teclas en segundos: A 2,8 → W 2,8 → D 5,2 → S 2,8 → A 2,8 → W 1,8 → S 1,8 → D 2. La tabla resume las dos pasadas por versión. El área del navegador fue 1936 × 1080 y la versión final terminó a escala 0,88 (1703 × 950).
+
+| Versión | FPS | Fotogramas >25 ms | p95 (ms) | Llamadas medias | Triángulos medios | Primer render (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| e5cf610 | 58,8 | 2,16 % | 17,0 | 116 | 241 317 | 532 |
+| Final P | 58,5 | 2,56 % | 17,0 | 100 | 222 128 | 591 |
+| Final P repetición | 57,4 | 4,34 % | 17,1 | 100 | 221 953 | 644 |
+| e5cf610 repetición | 58,8 | 2,00 % | 17,0 | 116 | 241 345 | 575 |
+
+El archivo index-DdofJY7a.js compilado coincide byte a byte con la variante P de la auditoría. La alternativa con la cubierta sobre el renderizado inicial alcanzó 58,8 FPS en una pasada, pero registró un pico de 249,4 ms. Se priorizó mantener un límite de resolución en pantallas densas. La carga gráfica baja, pero no se ha demostrado una mejora de fluidez respecto al original. Pendiente medir sesiones largas, tiempos de GPU y el navegador afectado antes de ajustar más la calidad. El modo opcional ?quality=fast elimina el suavizado de bordes y no garantiza más FPS.

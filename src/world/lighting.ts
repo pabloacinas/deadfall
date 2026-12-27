@@ -1,7 +1,7 @@
 import {
   Color,
   DirectionalLight,
-  DynamicDrawUsage,
+  InstancedBufferAttribute,
   FogExp2,
   HemisphereLight,
   InstancedMesh,
@@ -138,7 +138,7 @@ export function setupLightingAndAtmosphere(scene: Scene): AtmosphereRig {
     depthWrite: false,
   })
   const dustInst = new InstancedMesh(dustGeom, dustMat, dustQuads.length)
-  dustInst.instanceMatrix.setUsage(DynamicDrawUsage)
+
   dustInst.name = 'localized-dust-instanced'
   dustInst.frustumCulled = false
   dustInst.renderOrder = 2
@@ -149,23 +149,27 @@ export function setupLightingAndAtmosphere(scene: Scene): AtmosphereRig {
   const pos = new Vector3()
   const scl = new Vector3()
 
-  function updateDust(tSec: number): void {
-    for (let i = 0; i < dustQuads.length; i++) {
-      const q = dustQuads[i]
-      const t = tSec * q.speed + q.phase
-      pos.set(
-        q.baseX + Math.sin(t) * 0.62,
-        q.baseY + Math.sin(t * 1.25) * 0.06,
-        q.baseZ + Math.cos(t * 0.75) * 0.4
-      )
-      const pulse = 1 + Math.sin(t * 0.9) * 0.07
-      scl.set(q.scaleX * pulse, q.scaleY * pulse, 1)
-      mat4.compose(pos, dustRot, scl)
-      dustInst.setMatrixAt(i, mat4)
-    }
-    dustInst.instanceMatrix.needsUpdate = true
+  // Subir las matrices una vez. Solo el reloj cambia durante la partida.
+  const motion = new Float32Array(dustQuads.length * 2)
+  dustQuads.forEach((q, i) => {
+    pos.set(q.baseX, q.baseY, q.baseZ)
+    scl.set(q.scaleX, q.scaleY, 1)
+    dustInst.setMatrixAt(i, mat4.compose(pos, dustRot, scl))
+    motion.set([q.speed, q.phase], i * 2)
+  })
+  dustGeom.setAttribute('dustMotion', new InstancedBufferAttribute(motion, 2))
+  const clock = { value: 0 }
+  dustMat.onBeforeCompile = shader => {
+    shader.uniforms.dustTime = clock
+    shader.vertexShader = 'uniform float dustTime; attribute vec2 dustMotion;\n' +
+      shader.vertexShader.replace('#include <project_vertex>', `
+        float t = dustTime * dustMotion.x + dustMotion.y;
+        vec4 dustPosition = instanceMatrix * vec4(transformed * (1.0 + sin(t * 0.9) * 0.07), 1.0);
+        dustPosition.xyz += vec3(sin(t) * 0.62, sin(t * 1.25) * 0.06, cos(t * 0.75) * 0.4);
+        vec4 mvPosition = modelViewMatrix * dustPosition;
+        gl_Position = projectionMatrix * mvPosition;
+      `)
   }
-  updateDust(0)
   scene.add(dustInst)
 
   let elapsed = 0
@@ -173,7 +177,7 @@ export function setupLightingAndAtmosphere(scene: Scene): AtmosphereRig {
     update(dt: number, focus: Point) {
       elapsed += dt
       updateShadowFrustum(focus)
-      updateDust(elapsed)
+      clock.value = elapsed
       const hum = 1 + Math.sin(elapsed * 4.2) * 0.025 + Math.sin(elapsed * 13.7) * 0.012
       hangarLight.intensity = hangarBaseIntensity * hum
     },

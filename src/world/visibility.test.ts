@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LEVEL, OPERATOR_RADIUS, PROP_PLACEMENTS, isPointBlocked } from './layout'
-import { buildPropShadowProxyGeometry, clusterPlacements } from './props'
+import { LEVEL, OPERATOR_RADIUS, isPointBlocked } from './layout'
 import {
   HANGAR_CANOPY_ZONE,
   createCanopyController,
@@ -91,24 +90,19 @@ describe('Visibilidad de cubierta del hangar S-04 (65° y 73°)', () => {
   })
 })
 
-describe('Presupuesto de sombras ligeras e instancing espacial de props SimReady', () => {
-  it('genera una malla proxy unificada por debajo de 400 triangulos para todos los props', () => {
-    const geom = buildPropShadowProxyGeometry(PROP_PLACEMENTS)
-    expect(geom).not.toBeNull()
-    const tris = geom!.attributes.position.count / 3
-    expect(tris).toBeGreaterThan(50)
-    expect(tris).toBeLessThan(400)
-    geom!.dispose()
-  })
-
-  it('agrupa props repetidos en clusters espaciales acotados para habilitar frustum culling', () => {
-    const crates = PROP_PLACEMENTS.filter(p => p.asset === 'crate')
-    const crateClusters = clusterPlacements(crates, 8.5)
-    // Cajas de la nave y cajas del patio este quedan separadas para recortar fuera de camara
-    expect(crateClusters.length).toBeGreaterThanOrEqual(2)
-
-    const ibcs = PROP_PLACEMENTS.filter(p => p.asset === 'ibcTank')
-    const ibcClusters = clusterPlacements(ibcs, 8.5)
-    expect(ibcClusters.length).toBe(2)
-  })
+it.each([30, 60])('mantiene visible al operador al cruzar el vano este a %i FPS', fps => {
+  const ctrl = createCanopyController()
+  for (const dir of [-1, 1]) {
+    const start = dir < 0 ? 3 : -9
+    for (let frame = 0; frame <= Math.ceil(12 * fps / 5.4); frame++) {
+      const point = { x: start + dir * 5.4 * frame / fps, z: -7.2 }
+      const state = ctrl.update(1 / fps, point)
+      if (rayHitsOverhead(point, 65) || rayHitsOverhead(point, 73)) {
+        expect(state.opacity).toBeLessThanOrEqual(0.015)
+      }
+    }
+    expect(ctrl.state.hidden).toBe(dir < 0)
+  }
+  for (let i = 0; i < fps; i++) ctrl.update(1 / fps, { x: 3, z: -7.2 })
+  expect(ctrl.state.opacity).toBe(1)
 })
